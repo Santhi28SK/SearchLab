@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -14,53 +14,32 @@ import {
 import "@xyflow/react/dist/style.css";
 import "./App.css";
 
-const initialNodes = [
-  { id: "A", position: { x: 80, y: 170 }, data: { label: "A" } },
-  { id: "B", position: { x: 270, y: 50 }, data: { label: "B" } },
-  { id: "C", position: { x: 270, y: 300 }, data: { label: "C" } },
-  { id: "D", position: { x: 470, y: 170 }, data: { label: "D" } },
-  { id: "E", position: { x: 680, y: 50 }, data: { label: "E" } },
-  { id: "F", position: { x: 680, y: 300 }, data: { label: "F" } },
-  { id: "G", position: { x: 870, y: 170 }, data: { label: "G" } },
-  { id: "H", position: { x: 1070, y: 170 }, data: { label: "H" } },
-];
-
-const initialEdges = [
-  ["A", "B", 2],
-  ["A", "C", 4],
-  ["B", "D", 3],
-  ["B", "E", 7],
-  ["C", "D", 1],
-  ["C", "F", 5],
-  ["D", "E", 2],
-  ["D", "G", 6],
-  ["D", "F", 4],
-  ["E", "H", 3],
-  ["F", "G", 2],
-  ["G", "H", 1],
-].map(([source, target, weight], index) => ({
-  id: `edge-${index}`,
-  source,
-  target,
-  type: "smoothstep",
-  label: String(weight),
-  data: { weight },
+const originalNodes = [
+  ["A", 80, 170], ["B", 270, 50], ["C", 270, 300],
+  ["D", 470, 170], ["E", 680, 50], ["F", 680, 300],
+  ["G", 870, 170], ["H", 1070, 170],
+].map(([id, x, y]) => ({
+  id, position: { x, y }, data: { label: id },
 }));
 
-function findShortestPath(nodes, edges, start, goal) {
-  if (!nodes.some((node) => node.id === start) ||
-      !nodes.some((node) => node.id === goal)) {
-    return null;
-  }
+const originalEdges = [
+  ["A", "B", 2], ["A", "C", 4], ["B", "D", 3],
+  ["B", "E", 7], ["C", "D", 1], ["C", "F", 5],
+  ["D", "E", 2], ["D", "G", 6], ["D", "F", 4],
+  ["E", "H", 3], ["F", "G", 2], ["G", "H", 1],
+].map(([source, target, weight], i) => ({
+  id: `edge-${i}`, source, target, type: "smoothstep",
+  label: String(weight), data: { weight },
+}));
 
-  const distances = { [start]: 0 };
-  const parents = {};
+function shortestPath(nodes, edges, start, goal) {
+  const distance = { [start]: 0 };
+  const parent = {};
   const visited = new Set();
   const queue = [{ node: start, cost: 0 }];
 
-  while (queue.length > 0) {
+  while (queue.length) {
     queue.sort((a, b) => a.cost - b.cost);
-
     const current = queue.shift();
 
     if (visited.has(current.node)) continue;
@@ -69,464 +48,429 @@ function findShortestPath(nodes, edges, start, goal) {
     if (current.node === goal) {
       const path = [];
       let node = goal;
-
       while (node !== undefined) {
         path.unshift(node);
-        node = parents[node];
+        node = parent[node];
       }
-
-      return {
-        path,
-        cost: distances[goal],
-        visited: [...visited],
-      };
+      return { path, cost: distance[goal], visited: [...visited] };
     }
 
-    for (const edge of edges) {
-      let neighbor = null;
-
-      if (edge.source === current.node) {
-        neighbor = edge.target;
-      } else if (edge.target === current.node) {
-        neighbor = edge.source;
-      }
-
-      if (!neighbor || visited.has(neighbor)) continue;
+    edges.forEach((edge) => {
+      let neighbor;
+      if (edge.source === current.node) neighbor = edge.target;
+      if (edge.target === current.node) neighbor = edge.source;
+      if (!neighbor || visited.has(neighbor)) return;
 
       const weight = Number(edge.data?.weight ?? edge.label);
-      if (!Number.isFinite(weight) || weight < 0) continue;
+      if (!Number.isFinite(weight) || weight < 0) return;
 
-      const newCost = current.cost + weight;
-
-      if (
-        distances[neighbor] === undefined ||
-        newCost < distances[neighbor]
-      ) {
-        distances[neighbor] = newCost;
-        parents[neighbor] = current.node;
-
-        queue.push({
-          node: neighbor,
-          cost: newCost,
-        });
+      const nextCost = current.cost + weight;
+      if (distance[neighbor] === undefined || nextCost < distance[neighbor]) {
+        distance[neighbor] = nextCost;
+        parent[neighbor] = current.node;
+        queue.push({ node: neighbor, cost: nextCost });
       }
-    }
+    });
   }
-
   return null;
 }
 
-function GraphLab() {
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+const quizQuestions = [
+  {
+    question: "What does Uniform Cost Search use to select the next node?",
+    options: ["Depth of the node", "Lowest cumulative path cost", "Number of children", "Alphabetical order"],
+    answer: 1,
+    explanation: "UCS expands the frontier node with the smallest cumulative cost from the start."
+  },
+  {
+    question: "Which data structure is commonly used to implement UCS efficiently?",
+    options: ["Stack", " queue", "Priority queue", "Hash set"],
+    answer: 2,
+    explanation: "A priority queue keeps the lowest-cost frontier node ready for expansion."
+  },
+  {
+    question: "When does UCS guarantee an optimal solution?",
+    options: ["When all costs are negative", "When step costs are non-negative and the goal is selected for expansion", "When the graph has no edges", "When DFS is used"],
+    answer: 1,
+    explanation: "With non-negative step costs, the first goal removed from the priority queue has the minimum path cost."
+  },
+  {
+    question: "What is the cumulative cost of a path with edge weights 2, 3 and 4?",
+    options: ["7", "8", "9", "24"],
+    answer: 2,
+    explanation: "Add the edge weights: 2 + 3 + 4 = 9."
+  },
+  {
+    question: "Can UCS find a cheaper path even if it has more edges?",
+    options: ["Yes", "No", "Only in an unweighted graph", "Only with DFS"],
+    answer: 0,
+    explanation: "UCS compares total path costs, not the number of edges."
+  },
+  {
+    question: "Which search algorithm is optimal when all step costs are equal?",
+    options: ["DFS", "BFS", "Greedy search", "Hill climbing"],
+    answer: 1,
+    explanation: "BFS finds the shallowest path, which is also the least-cost path when every step has equal cost."
+  },
+];
 
+const challengeBank = [
+  {
+    start: "A", goal: "D",
+    edges: [["A","B",2],["A","C",4],["B","D",3],["C","D",1]],
+    answer: ["A","B","D"], cost: 5,
+    options: ["A → B → D (5)", "A → C → D (6)", "A → D (7)"],
+  },
+  {
+    start: "S", goal: "G",
+    edges: [["S","A",1],["S","B",5],["A","C",2],["C","G",3],["B","G",1]],
+    answer: ["S","A","C","G"], cost: 6,
+    options: ["S → B → G (6)", "S → A → C → G (6)", "S → A → G (8)"],
+  },
+  {
+    start: "P", goal: "T",
+    edges: [["P","Q",3],["P","R",2],["Q","T",2],["R","T",6],["Q","R",1]],
+    answer: ["P","Q","T"], cost: 5,
+    options: ["P → R → T (8)", "P → Q → T (5)", "P → Q → R → T (10)"],
+  },
+];
+
+const initialProgress = {
+  quizBest: 0,
+  quizAttempts: 0,
+  quizCorrect: 0,
+  challengesCompleted: 0,
+  challengeBest: 0,
+  totalPoints: 0,
+};
+
+function GraphLab({ onRun }) {
+  const [nodes, setNodes, onNodesChange] = useNodesState(originalNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(originalEdges);
   const [start, setStart] = useState("A");
   const [goal, setGoal] = useState("D");
-
   const [selectedNode, setSelectedNode] = useState(null);
   const [selectedEdge, setSelectedEdge] = useState(null);
-
-  const [nextNodeNumber, setNextNodeNumber] = useState(1);
+  const [nodeNumber, setNodeNumber] = useState(1);
   const [result, setResult] = useState(null);
-  const [message, setMessage] = useState(
-    "Move nodes, create connections, change weights and experiment with your own graph."
-  );
+  const [message, setMessage] = useState("Drag nodes, connect them and experiment with edge weights.");
 
-  useEffect(() => {
-    if (!nodes.some((node) => node.id === start) && nodes.length) {
-      setStart(nodes[0].id);
+  const clearResult = () => setResult(null);
+
+  const connect = useCallback((params) => {
+    const duplicate = edges.some(e =>
+      (e.source === params.source && e.target === params.target) ||
+      (e.source === params.target && e.target === params.source)
+    );
+    if (duplicate) {
+      setMessage("These nodes are already connected.");
+      return;
     }
-
-    if (!nodes.some((node) => node.id === goal) && nodes.length) {
-      setGoal(nodes[0].id);
-    }
-  }, [nodes, start, goal]);
-
-  const clearResult = () => {
-    setResult(null);
-  };
-
-  const onConnect = useCallback(
-    (params) => {
-      const duplicate = edges.some(
-        (edge) =>
-          (edge.source === params.source && edge.target === params.target) ||
-          (edge.source === params.target && edge.target === params.source)
-      );
-
-      if (duplicate) {
-        setMessage("These two nodes are already connected.");
-        return;
-      }
-
-      setEdges((currentEdges) =>
-        addEdge(
-          {
-            ...params,
-            id: `edge-${Date.now()}`,
-            type: "smoothstep",
-            label: "1",
-            data: { weight: 1 },
-          },
-          currentEdges
-        )
-      );
-
-      clearResult();
-      setMessage("New connection created with default weight 1. Click the edge to change its weight.");
-    },
-    [edges, setEdges]
-  );
+    setEdges(current => addEdge({
+      ...params, id: `edge-${Date.now()}`, type: "smoothstep",
+      label: "1", data: { weight: 1 }
+    }, current));
+    clearResult();
+    setMessage("Connection added with weight 1. Click the edge to edit it.");
+  }, [edges, setEdges]);
 
   const addNode = () => {
-    const id = `N${nextNodeNumber}`;
-
-    const newNode = {
+    const id = `N${nodeNumber}`;
+    setNodes(current => [...current, {
       id,
-      position: {
-        x: 150 + ((nextNodeNumber - 1) % 4) * 130,
-        y: 100 + Math.floor((nextNodeNumber - 1) / 4) * 120,
-      },
-      data: { label: id },
-    };
-
-    setNodes((currentNodes) => [...currentNodes, newNode]);
-    setNextNodeNumber((number) => number + 1);
+      position: { x: 160 + (nodeNumber % 4) * 100, y: 100 + Math.floor(nodeNumber / 4) * 100 },
+      data: { label: id }
+    }]);
+    setNodeNumber(n => n + 1);
     clearResult();
-    setMessage(`Node ${id} added. Drag it to your preferred position.`);
+    setMessage(`${id} added. Drag it into position.`);
   };
 
   const editEdge = (event, edge) => {
     event.stopPropagation();
-
-    const currentWeight = edge.data?.weight ?? edge.label ?? 1;
-    const newWeight = window.prompt(
-      `Enter a new positive weight for ${edge.source} — ${edge.target}:`,
-      String(currentWeight)
-    );
-
-    if (newWeight === null) return;
-
-    const weight = Number(newWeight);
-
+    const value = window.prompt("Enter a positive edge weight:", String(edge.data?.weight ?? edge.label ?? 1));
+    if (value === null) return;
+    const weight = Number(value);
     if (!Number.isFinite(weight) || weight <= 0) {
-      window.alert("Please enter a positive number greater than zero.");
+      window.alert("Enter a positive number greater than zero.");
       return;
     }
-
-    setEdges((currentEdges) =>
-      currentEdges.map((item) =>
-        item.id === edge.id
-          ? {
-              ...item,
-              label: String(weight),
-              data: { ...item.data, weight },
-            }
-          : item
-      )
-    );
-
+    setEdges(current => current.map(e => e.id === edge.id
+      ? { ...e, label: String(weight), data: { ...e.data, weight } } : e));
     clearResult();
-    setMessage(`Connection ${edge.source} — ${edge.target} now has weight ${weight}.`);
   };
 
   const deleteSelected = () => {
     if (selectedNode) {
-      const id = selectedNode.id;
-
-      if (id === start || id === goal) {
+      if (selectedNode.id === start || selectedNode.id === goal) {
         window.alert("Choose a different start or goal before deleting this node.");
         return;
       }
-
-      setNodes((currentNodes) =>
-        currentNodes.filter((node) => node.id !== id)
-      );
-
-      setEdges((currentEdges) =>
-        currentEdges.filter(
-          (edge) => edge.source !== id && edge.target !== id
-        )
-      );
-
+      setNodes(current => current.filter(n => n.id !== selectedNode.id));
+      setEdges(current => current.filter(e => e.source !== selectedNode.id && e.target !== selectedNode.id));
       setSelectedNode(null);
-      clearResult();
-      setMessage(`Node ${id} and its connections have been removed.`);
-      return;
-    }
-
-    if (selectedEdge) {
-      setEdges((currentEdges) =>
-        currentEdges.filter((edge) => edge.id !== selectedEdge.id)
-      );
-
+    } else if (selectedEdge) {
+      setEdges(current => current.filter(e => e.id !== selectedEdge.id));
       setSelectedEdge(null);
-      clearResult();
-      setMessage("Selected connection removed.");
-      return;
     }
-
-    setMessage("Select a node or connection first.");
+    clearResult();
   };
 
-  const runSearch = () => {
-    if (start === goal) {
-      window.alert("Choose different start and goal nodes.");
-      return;
-    }
-
-    const answer = findShortestPath(nodes, edges, start, goal);
-
-    setResult(answer);
-
-    if (answer) {
-      setMessage(
-        `UCS found the minimum-cost path from ${start} to ${goal}.`
-      );
-    } else {
-      setMessage(
-        `No path exists from ${start} to ${goal}. Try adding connections.`
-      );
-    }
+  const run = () => {
+    const found = shortestPath(nodes, edges, start, goal);
+    setResult(found);
+    setMessage(found ? `Optimal path found with total cost ${found.cost}.` : "No path exists between these nodes.");
+    if (found) onRun();
   };
 
-  const resetGraph = () => {
-    setNodes(initialNodes);
-    setEdges(initialEdges);
+  const reset = () => {
+    setNodes(originalNodes);
+    setEdges(originalEdges);
     setStart("A");
     setGoal("D");
-    setNextNodeNumber(1);
+    setNodeNumber(1);
     setResult(null);
-    setSelectedNode(null);
-    setSelectedEdge(null);
-    setMessage("Original graph restored. Start experimenting again!");
+    setMessage("Original graph restored.");
   };
 
-  const onSelectionChange = ({ nodes: selectedNodes, edges: selectedEdges }) => {
-    setSelectedNode(selectedNodes[0] || null);
-    setSelectedEdge(selectedEdges[0] || null);
-  };
+  const pathEdges = result?.path || [];
+  const displayEdges = useMemo(() => edges.map(edge => {
+    const inPath = pathEdges.some((node, i) =>
+      i < pathEdges.length - 1 &&
+      ((edge.source === node && edge.target === pathEdges[i + 1]) ||
+       (edge.target === node && edge.source === pathEdges[i + 1]))
+    );
+    return { ...edge, className: inPath ? "path-edge" : "" };
+  }), [edges, result]);
 
-  const highlightedNodes = new Set(result?.path || []);
-
-  const displayNodes = nodes.map((node) => ({
+  const displayNodes = useMemo(() => nodes.map(node => ({
     ...node,
-    className: highlightedNodes.has(node.id) ? "path-node" : "",
-  }));
-
-  const displayEdges = edges.map((edge) => {
-    const path = result?.path || [];
-
-    const isPathEdge =
-      path.some(
-        (node, index) =>
-          index < path.length - 1 &&
-          ((node === edge.source && path[index + 1] === edge.target) ||
-            (node === edge.target && path[index + 1] === edge.source))
-      );
-
-    return {
-      ...edge,
-      className: isPathEdge ? "path-edge" : "",
-      animated: isPathEdge,
-    };
-  });
+    className: pathEdges.includes(node.id) ? "path-node" : ""
+  })), [nodes, result]);
 
   return (
-    <div className="app">
-      <header className="header">
-        <div>
-          <p className="eyebrow">SEARCHLAB / LEVEL 04</p>
-          <h1>Play & Experiment</h1>
-          <p className="subtitle">
-            Build your own weighted graph and discover the shortest path.
-          </p>
+    <div className="graph-layout">
+      <section className="graph-main">
+        <div className="toolbar">
+          <button onClick={addNode}>＋ Add Node</button>
+          <button className="secondary" onClick={deleteSelected}>Delete Selected</button>
+          <button className="secondary" onClick={reset}>Reset Graph</button>
         </div>
-
-        <span className="level-badge">Level 4 · Graph Laboratory</span>
-      </header>
-
-      <section className="toolbar">
-        <div className="tool-group">
-          <button className="primary-button" onClick={addNode}>
-            + Add Node
-          </button>
-
-          <button className="secondary-button" onClick={deleteSelected}>
-            Delete Selected
-          </button>
-
-          <button className="secondary-button" onClick={resetGraph}>
-            Reset Graph
-          </button>
+        <div className="flow-wrapper">
+          <ReactFlow
+            nodes={displayNodes}
+            edges={displayEdges}
+            onNodesChange={changes => { onNodesChange(changes); clearResult(); }}
+            onEdgesChange={changes => { onEdgesChange(changes); clearResult(); }}
+            onConnect={connect}
+            onEdgeClick={editEdge}
+            onNodeClick={(_, node) => setSelectedNode(node)}
+            onPaneClick={() => { setSelectedNode(null); setSelectedEdge(null); }}
+            onSelectionChange={({ edges: selected }) => setSelectedEdge(selected[0] || null)}
+            fitView
+            deleteKeyCode={["Backspace", "Delete"]}
+          >
+            <Background />
+            <MiniMap />
+            <Controls />
+          </ReactFlow>
         </div>
-
-        <div className="selection-hint">
-          Drag between node handles to connect nodes · Click an edge to edit its weight
-        </div>
+        <p className="feedback">{message}</p>
       </section>
 
-      <main className="lab-layout">
-        <section className="canvas-panel">
-          <div className="canvas-heading">
-            <div>
-              <h2>Your Graph Workspace</h2>
-              <p>Drag nodes and create your own connections.</p>
-            </div>
-            <span>{nodes.length} Nodes · {edges.length} Edges</span>
-          </div>
-
-          <div className="flow-wrapper">
-            <ReactFlow
-              nodes={displayNodes}
-              edges={displayEdges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              onEdgeClick={editEdge}
-              onSelectionChange={onSelectionChange}
-              fitView
-              fitViewOptions={{ padding: 0.2 }}
-              deleteKeyCode={["Backspace", "Delete"]}
-              minZoom={0.2}
-              maxZoom={2}
-            >
-              <Background color="#dce4ef" gap={20} />
-              <Controls />
-              <MiniMap
-                nodeColor={(node) =>
-                  highlightedNodes.has(node.id) ? "#32a879" : "#91a9ce"
-                }
-              />
-            </ReactFlow>
-          </div>
-        </section>
-
-        <aside className="settings-panel">
-          <section className="settings-card">
-            <h2>UCS Configuration</h2>
-            <p>Select where the search begins and ends.</p>
-
-            <label>
-              Start Node
-              <select value={start} onChange={(e) => {
-                setStart(e.target.value);
-                clearResult();
-              }}>
-                {nodes.map((node) => (
-                  <option key={node.id} value={node.id}>
-                    {node.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Goal Node
-              <select value={goal} onChange={(e) => {
-                setGoal(e.target.value);
-                clearResult();
-              }}>
-                {nodes.map((node) => (
-                  <option key={node.id} value={node.id}>
-                    {node.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <button
-              className="run-button"
-              onClick={runSearch}
-              disabled={nodes.length < 2}
-            >
-              Run Uniform Cost Search →
-            </button>
-          </section>
-
-          <section className="settings-card">
-            <h2>Graph Information</h2>
-
-            <div className="stat-row">
-              <span>Total Nodes</span>
-              <strong>{nodes.length}</strong>
-            </div>
-
-            <div className="stat-row">
-              <span>Total Connections</span>
-              <strong>{edges.length}</strong>
-            </div>
-
-            <div className="stat-row">
-              <span>Selected Node</span>
-              <strong>{selectedNode?.id || "None"}</strong>
-            </div>
-
-            <div className="stat-row">
-              <span>Selected Edge</span>
-              <strong>
-                {selectedEdge
-                  ? `${selectedEdge.source} — ${selectedEdge.target}`
-                  : "None"}
-              </strong>
-            </div>
-          </section>
-
-          <section className="settings-card">
-            <h2>How to Experiment</h2>
-            <ol className="instructions">
-              <li>Add nodes using the Add Node button.</li>
-              <li>Drag nodes to arrange your graph.</li>
-              <li>Connect two nodes using their circular handles.</li>
-              <li>Click a connection to change its weight.</li>
-              <li>Select start and goal nodes.</li>
-              <li>Run UCS to discover the minimum-cost path.</li>
-            </ol>
-          </section>
-        </aside>
-      </main>
-
-      <section className="feedback-panel">
-        <div className="message-card">
-          <h2>Experiment Feedback</h2>
-          <p>{message}</p>
-        </div>
-
-        {result && (
-          <div className="result-card">
-            {result.path ? (
-              <>
-                <span className="result-label">OPTIMAL PATH FOUND</span>
-                <h2>{result.path.join(" → ")}</h2>
-                <p>
-                  Minimum Total Cost: <strong>{result.cost}</strong>
-                </p>
-                <p>
-                  Nodes expanded: {result.visited.join(" → ")}
-                </p>
-              </>
-            ) : (
-              <>
-                <span className="result-label">NO PATH FOUND</span>
-                <h2>Try changing your graph</h2>
-                <p>There is no connected route between the selected nodes.</p>
-              </>
-            )}
-          </div>
-        )}
-      </section>
-
-      <footer>
-        SEARCHLAB · Build it. Change it. Explore it. Understand it.
-      </footer>
+      <aside className="side-panel">
+        <h3>UCS Controls</h3>
+        <label>Start Node</label>
+        <select value={start} onChange={e => { setStart(e.target.value); clearResult(); }}>
+          {nodes.map(n => <option key={n.id}>{n.id}</option>)}
+        </select>
+        <label>Goal Node</label>
+        <select value={goal} onChange={e => { setGoal(e.target.value); clearResult(); }}>
+          {nodes.map(n => <option key={n.id}>{n.id}</option>)}
+        </select>
+        <button className="primary full" onClick={run}>Run Uniform Cost Search</button>
+        {result && <div className="result-card">
+          <strong>Optimal Path</strong>
+          <p>{result.path.join(" → ")}</p>
+          <strong>Total Cost: {result.cost}</strong>
+          <p>Expanded: {result.visited.join(", ")}</p>
+        </div>}
+        <p className="hint">Drag nodes to reposition. Drag from one node handle to another to connect. Click an edge to edit its weight.</p>
+      </aside>
     </div>
   );
 }
 
-export default function App() {
+function ChallengeMode({ onComplete }) {
+  const [index, setIndex] = useState(0);
+  const [choice, setChoice] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const challenge = challengeBank[index];
+  const check = () => {
+    if (!choice) return;
+    const correct = choice === challenge.options.find(option =>
+      option.startsWith(challenge.answer.join(" → "))
+    );
+    if (correct) {
+      setFeedback(`Correct! The minimum cost is ${challenge.cost}. +20 points`);
+      onComplete();
+    } else {
+      setFeedback(`Not quite. The optimal path is ${challenge.answer.join(" → ")} with cost ${challenge.cost}.`);
+    }
+  };
+  const next = () => {
+    setIndex(i => (i + 1) % challengeBank.length);
+    setChoice("");
+    setFeedback("");
+  };
+
   return (
-    <ReactFlowProvider>
-      <GraphLab />
-    </ReactFlowProvider>
+    <section className="learning-card">
+      <span className="eyebrow">CHALLENGE {index + 1} / {challengeBank.length}</span>
+      <h2>Find the least-cost path</h2>
+      <p>Start at <b>{challenge.start}</b> and reach <b>{challenge.goal}</b>. Choose the path with the lowest cumulative cost.</p>
+      <div className="challenge-edges">
+        {challenge.edges.map(([a,b,w],i) => <span key={i}>{a} — {b} <b>{w}</b></span>)}
+      </div>
+      <div className="option-list">
+        {challenge.options.map(option => (
+          <button key={option} className={choice === option ? "chosen" : ""} onClick={() => { setChoice(option); setFeedback(""); }}>
+            {option}
+          </button>
+        ))}
+      </div>
+      <div className="action-row">
+        <button className="primary" onClick={check}>Check Answer</button>
+        <button className="secondary" onClick={next}>Next Challenge</button>
+      </div>
+      {feedback && <p className="feedback">{feedback}</p>}
+    </section>
   );
+}
+
+function KnowledgeQuiz({ onAnswer }) {
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [score, setScore] = useState(0);
+  const question = quizQuestions[questionIndex];
+
+  const submit = () => {
+    if (selected === null || submitted) return;
+    const correct = selected === question.answer;
+    if (correct) setScore(s => s + 1);
+    onAnswer(correct);
+    setSubmitted(true);
+  };
+
+  const next = () => {
+    setQuestionIndex(i => (i + 1) % quizQuestions.length);
+    setSelected(null);
+    setSubmitted(false);
+  };
+
+  return (
+    <section className="learning-card">
+      <span className="eyebrow">KNOWLEDGE QUIZ · QUESTION {questionIndex + 1} / {quizQuestions.length}</span>
+      <h2>{question.question}</h2>
+      <div className="option-list">
+        {question.options.map((option, i) => (
+          <button key={option} disabled={submitted}
+            className={`${selected === i ? "chosen" : ""} ${submitted && i === question.answer ? "correct" : ""} ${submitted && selected === i && i !== question.answer ? "incorrect" : ""}`}
+            onClick={() => setSelected(i)}>
+            {option}
+          </button>
+        ))}
+      </div>
+      <div className="action-row">
+        {!submitted
+          ? <button className="primary" onClick={submit} disabled={selected === null}>Submit Answer</button>
+          : <button className="primary" onClick={next}>Next Question</button>}
+      </div>
+      {submitted && <div className="explanation">
+        <b>{selected === question.answer ? "Correct!" : "Incorrect."}</b>
+        <p>{question.explanation}</p>
+      </div>}
+      <p className="hint">Correct answers in this session: {score}</p>
+    </section>
+  );
+}
+
+function ProgressDashboard({ progress }) {
+  const accuracy = progress.quizAttempts
+    ? Math.round(progress.quizCorrect / progress.quizAttempts * 100) : 0;
+  return (
+    <section className="progress-grid">
+      <div className="stat-card"><span>Total Points</span><strong>{progress.totalPoints}</strong></div>
+      <div className="stat-card"><span>Challenges Completed</span><strong>{progress.challengesCompleted}</strong></div>
+      <div className="stat-card"><span>Quiz Accuracy</span><strong>{accuracy}%</strong></div>
+      <div className="stat-card"><span>Best Quiz Score</span><strong>{progress.quizBest}</strong></div>
+      <div className="learning-card wide">
+        <h2>Your Learning Progress</h2>
+        <p>Keep practising graph problems and reviewing the explanations to strengthen your understanding of Uniform Cost Search.</p>
+        <div className="progress-track"><div style={{ width: `${accuracy}%` }} /></div>
+        <p className="hint">Quiz accuracy: {accuracy}%</p>
+      </div>
+    </section>
+  );
+}
+
+function AdvancedLab() {
+  const [activeTab, setActiveTab] = useState("Graph Lab");
+  const [progress, setProgress] = useState(() => {
+    try {
+      return { ...initialProgress, ...JSON.parse(localStorage.getItem("searchlab-level5-progress") || "{}") };
+    } catch {
+      return initialProgress;
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem("searchlab-level5-progress", JSON.stringify(progress));
+  }, [progress]);
+
+  const completeChallenge = () => setProgress(p => ({
+    ...p,
+    challengesCompleted: p.challengesCompleted + 1,
+    challengeBest: Math.max(p.challengeBest, 20),
+    totalPoints: p.totalPoints + 20,
+  }));
+
+  const recordQuizAnswer = correct => setProgress(p => ({
+    ...p,
+    quizAttempts: p.quizAttempts + 1,
+    quizCorrect: p.quizCorrect + (correct ? 1 : 0),
+    quizBest: Math.max(p.quizBest, p.quizCorrect + (correct ? 1 : 0)),
+    totalPoints: p.totalPoints + (correct ? 10 : 0),
+  }));
+
+  const tabs = ["Graph Lab", "Challenge Mode", "Knowledge Quiz", "Progress"];
+
+  return (
+    <main className="app-shell">
+      <header className="app-header">
+        <div>
+          <div className="brand-mark">SEARCHLAB <span>LEVEL 05</span></div>
+          <h1>Advanced Learning Lab</h1>
+          <p>Explore. Experiment. Challenge yourself. Master Uniform Cost Search.</p>
+        </div>
+        <div className="header-score"><span>YOUR POINTS</span><strong>{progress.totalPoints}</strong></div>
+      </header>
+
+      <nav className="main-tabs">
+        {tabs.map(tab => <button key={tab} className={activeTab === tab ? "active" : ""} onClick={() => setActiveTab(tab)}>{tab}</button>)}
+      </nav>
+
+      {activeTab === "Graph Lab" && <GraphLab onRun={() => {}} />}
+      {activeTab === "Challenge Mode" && <ChallengeMode onComplete={completeChallenge} />}
+      {activeTab === "Knowledge Quiz" && <KnowledgeQuiz onAnswer={recordQuizAnswer} />}
+      {activeTab === "Progress" && <ProgressDashboard progress={progress} />}
+
+      <footer>SEARCHLAB · Interactive Uniform Cost Search Learning Laboratory · Level 05</footer>
+    </main>
+  );
+}
+
+export default function App() {
+  return <ReactFlowProvider><AdvancedLab /></ReactFlowProvider>;
 }
