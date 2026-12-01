@@ -1,5 +1,5 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
 * {
   box-sizing: border-box;
@@ -8,29 +8,10 @@
 html,
 body,
 #root {
-  width: 100%;
   min-height: 100%;
   margin: 0;
 }
 
 body {
-  font-family: 'Inter', Arial, sans-serif;
-  background: #f4f6fa;
-  -webkit-font-smoothing: antialiased;
-}
-
-button,
-select {
-  font: inherit;
-}
-
-button:focus-visible,
-select:focus-visible {
-  outline: 3px solid rgba(49, 94, 210, 0.2);
-  outline-offset: 2px;
-}
-
-::selection {
-  background: #dce7ff;
-  color: #1e3a8a;
+  font-family: Inter, Arial, sans-serif;
 }
